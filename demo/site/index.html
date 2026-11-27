@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallucination Span Detector</title>
+<meta name="description" content="Multilingual hallucination span detection for vision-language model answers (SHROOM-Visions): live examples, leaderboard results and architecture.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8590c'/%3E%3Cpath d='M7 20h18M7 13h11' stroke='white' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">SHROOM-Visions 2026 · multilingual · vision-language</p>
+    <h1>Finding the <mark class="hl hl-invention">hallucinated</mark> words in what a vision-language model says about an image</h1>
+    <p class="lede">Given an image, a question and a model's answer, the detector marks the exact character spans that are not supported by the image, names the kind of error, and gives every character a probability. English, French, Italian and Chinese.</p>
+    <nav class="cta" aria-label="Project links">
+      <a class="btn btn-primary" href="https://aclanthology.org/2026.uncertainlp-main.53/" target="_blank" rel="noopener">Read the paper</a>
+      <a class="btn" href="https://shroom.pythonanywhere.com/submission/" target="_blank" rel="noopener">Live leaderboard</a>
+      <a class="btn" href="https://github.com/jameVee/Multilingual-Hallucination-Detection-in-Vision-Language-Models" target="_blank" rel="noopener">Code on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section id="results" class="wrap">
+  <h2>Results</h2>
+  <div class="tiles">
+    <div class="tile">
+      <span class="tile-num">0.431</span>
+      <span class="tile-lbl">Cor+Lbl on the hidden test set, mean of 3 seeds (± 0.003)</span>
+    </div>
+    <div class="tile">
+      <span class="tile-num">2nd</span>
+      <span class="tile-lbl">on the Chinese leaderboard; 4th in Italian, 5th in English and French</span>
+    </div>
+    <div class="tile">
+      <span class="tile-num">+0.034</span>
+      <span class="tile-lbl">over our original shared-task entry (0.398 → 0.431)</span>
+    </div>
+    <div class="tile">
+      <span class="tile-num">0.454</span>
+      <span class="tile-lbl">span IoU · Spearman Cor 0.503</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <caption>SHROOM-Visions leaderboard, Cor+Lbl (label-aware Spearman correlation), snapshot of 16 November 2026. 29 entries in English, 22–23 in the other languages.</caption>
+      <thead>
+        <tr><th scope="col"></th><th scope="col">English</th><th scope="col">French</th><th scope="col">Italian</th><th scope="col">Chinese</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">1st place</th><td>0.4336</td><td>0.4738</td><td>0.4511</td><td>0.5040</td></tr>
+        <tr class="ours"><th scope="row">This detector (J1, seed 123)</th><td>0.3927 <span class="rank">5th</span></td><td>0.4264 <span class="rank">5th</span></td><td>0.4315 <span class="rank">4th</span></td><td>0.4874 <span class="rank rank-top">2nd</span></td></tr>
+        <tr><th scope="row">Three-seed mean (would rank)</th><td>0.3921 <span class="rank">5th</span></td><td>0.4218 <span class="rank">5th</span></td><td>0.4258 <span class="rank">5th</span></td><td>0.4851 <span class="rank">2nd</span></td></tr>
+        <tr class="muted"><th scope="row">Original shared-task entry</th><td>0.3516 <span class="rank">7th</span></td><td>0.3968 <span class="rank">5th</span></td><td>0.3926 <span class="rank">6th</span></td><td>0.4564 <span class="rank">5th</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Current standings: <a href="https://shroom.pythonanywhere.com/submission/" target="_blank" rel="noopener">shroom.pythonanywhere.com/submission</a>.</p>
+</section>
+
+<section id="demo" class="wrap">
+  <h2>Try it on real examples</h2>
+  <p class="section-lede">Forty validation examples, ten per language, with the detector's actual output. Hover over or tap a highlight to see its probability. Switch to <em>Annotators</em> to compare with the human labels.</p>
+
+  <div class="controls" role="toolbar" aria-label="Example filters">
+    <div class="seg-group" id="lang-filter" role="group" aria-label="Language"></div>
+    <label class="select">
+      <span class="sr-only">Category</span>
+      <select id="cat-filter" aria-label="Category"></select>
+    </label>
+    <div class="seg-group" id="source-toggle" role="group" aria-label="Labels shown">
+      <button type="button" data-source="pred" aria-pressed="true">J1 prediction</button>
+      <button type="button" data-source="gold" aria-pressed="false">Annotators</button>
+    </div>
+  </div>
+
+  <div class="strip" id="strip" aria-label="Examples"></div>
+
+  <article class="card" id="card" aria-live="polite">
+    <figure class="card-img">
+      <img id="img" alt="" width="1024" height="768">
+    </figure>
+    <div class="card-body">
+      <div class="meta" id="meta"></div>
+      <p class="q"><span class="tag">Question</span><span id="question"></span></p>
+      <div class="a-head">
+        <span class="tag">Model answer</span>
+        <span class="source-note" id="source-note"></span>
+      </div>
+      <div class="answer" id="answer" lang="en"></div>
+      <div class="legend" id="legend"></div>
+      <details class="spans" open>
+        <summary>Detected spans <span id="span-count"></span></summary>
+        <ul id="span-list"></ul>
+      </details>
+      <div class="pager">
+        <button type="button" class="btn btn-sm" id="prev" aria-label="Previous example">← Previous</button>
+        <span id="pos"></span>
+        <button type="button" class="btn btn-sm" id="next" aria-label="Next example">Next →</button>
+      </div>
+    </div>
+  </article>
+  <p class="note">The examples are hand-picked from the validation split. They cover every category and language, and include one answer with no hallucinations and one partial miss per language. On the full test set the detector scores 0.431 Cor+Lbl. Uploading your own image isn't possible here: the detector runs three vision-language models (8B, 8B and 12B parameters) on a 24 GB GPU, nine decodes per answer, so this page shows precomputed outputs.</p>
+</section>
+
+<section id="how" class="wrap">
+  <h2>How it works</h2>
+  <p class="note swipe-hint">Swipe sideways to see the whole diagram.</p>
+  <div class="diagram-wrap">
+    <svg class="diagram" viewBox="0 0 1000 500" role="img" aria-labelledby="dg-title dg-desc">
+      <title id="dg-title">Architecture of the detector</title>
+      <desc id="dg-desc">The input record goes through two branches. The generative branch is a fine-tuned Qwen3-VL-8B judge, decoded once greedily and eight times by sampling, then a span decoder: nine voters. The uncertainty branch is two frozen judges, Qwen3-VL-8B and Gemma-3-12B, whose token features feed a BiGRU with five CRFs: two voters. A per-label vote keeps characters with at least 3 of 11 votes and outputs a graded per-character probability.</desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/>
+        </marker>
+      </defs>
+
+      <!-- branch frames -->
+      <rect x="168" y="28" width="618" height="152" rx="12" class="dg-frame dg-frame-gen"/>
+      <text x="480" y="20" text-anchor="middle" class="dg-cap dg-cap-gen">generative branch · supervised, black-box</text>
+      <rect x="168" y="248" width="618" height="152" rx="12" class="dg-frame dg-frame-unc"/>
+      <text x="480" y="422" text-anchor="middle" class="dg-cap dg-cap-unc">uncertainty branch · white-box probe</text>
+
+      <!-- input -->
+      <rect x="14" y="160" width="128" height="120" rx="8" class="dg-box dg-data"/>
+      <text x="78" y="196" text-anchor="middle" class="dg-t"><tspan font-weight="600">Record</tspan><tspan x="78" dy="22">image</tspan><tspan x="78" dy="20">question</tspan><tspan x="78" dy="20">answer</tspan></text>
+
+      <!-- generative row -->
+      <rect x="184" y="56" width="180" height="96" rx="8" class="dg-box dg-gen"/>
+      <text x="274" y="88" text-anchor="middle" class="dg-t"><tspan font-weight="600">A · Fine-tuned judge</tspan><tspan x="274" dy="22">Qwen3-VL-8B</tspan><tspan x="274" dy="20">+ QLoRA</tspan></text>
+      <rect x="390" y="56" width="180" height="96" rx="8" class="dg-box dg-gen"/>
+      <text x="480" y="88" text-anchor="middle" class="dg-t"><tspan>1 greedy decode</tspan><tspan x="480" dy="22">+ 8 samples</tspan><tspan x="480" dy="20">(T = 0.7)</tspan></text>
+      <rect x="596" y="56" width="180" height="96" rx="8" class="dg-box dg-gen"/>
+      <text x="686" y="88" text-anchor="middle" class="dg-t"><tspan font-weight="600">B · Span decoder</tspan><tspan x="686" dy="22">JSON text →</tspan><tspan x="686" dy="20">char offsets</tspan></text>
+
+      <!-- uncertainty row -->
+      <rect x="184" y="276" width="180" height="96" rx="8" class="dg-box dg-unc"/>
+      <text x="274" y="300" text-anchor="middle" class="dg-t"><tspan font-weight="600">D · Frozen judges</tspan><tspan x="274" dy="21">Qwen3-VL-8B and</tspan><tspan x="274" dy="19">Gemma-3-12B,</tspan><tspan x="274" dy="19">read the answer</tspan></text>
+      <rect x="390" y="276" width="180" height="96" rx="8" class="dg-box dg-unc"/>
+      <text x="480" y="302" text-anchor="middle" class="dg-t"><tspan>token features:</tspan><tspan x="480" dy="22">entropy, NLL,</tspan><tspan x="480" dy="20">look-back, hidden</tspan></text>
+      <rect x="596" y="276" width="180" height="96" rx="8" class="dg-box dg-unc"/>
+      <text x="686" y="302" text-anchor="middle" class="dg-t"><tspan>BiGRU encoder</tspan><tspan x="686" dy="22">+ 5 binary CRFs</tspan><tspan x="686" dy="20">(one probe per judge)</tspan></text>
+
+      <!-- fusion column -->
+      <rect x="838" y="56" width="154" height="96" rx="8" class="dg-box dg-fus"/>
+      <text x="915" y="88" text-anchor="middle" class="dg-t"><tspan font-weight="600">C · Per-label vote</tspan><tspan x="915" dy="22">11 voters, keep</tspan><tspan x="915" dy="20">≥ 3 votes</tspan></text>
+      <rect x="838" y="276" width="154" height="96" rx="8" class="dg-box dg-fus"/>
+      <text x="915" y="308" text-anchor="middle" class="dg-t"><tspan font-weight="600">E · Graded output</tspan><tspan x="915" dy="22">per-character</tspan><tspan x="915" dy="20">probability</tspan></text>
+      <rect x="838" y="440" width="154" height="48" rx="8" class="dg-box dg-data"/>
+      <text x="915" y="469" text-anchor="middle" class="dg-t">labelled spans</text>
+
+      <!-- arrows -->
+      <path d="M142 200 H158 V104 H182" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M142 240 H158 V324 H182" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M364 104 H388" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M570 104 H594" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M776 104 H836" class="dg-arr" marker-end="url(#arrow)"/>
+      <text x="812" y="94" text-anchor="middle" class="dg-small" font-size="12">9 voters</text>
+      <path d="M364 324 H388" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M570 324 H594" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M776 324 H822 V132 H836" class="dg-arr" marker-end="url(#arrow)"/>
+      <text x="810" y="236" text-anchor="middle" class="dg-small" transform="rotate(-90 810 236)">2 voters</text>
+      <path d="M915 152 V274" class="dg-arr" marker-end="url(#arrow)"/>
+      <path d="M915 372 V438" class="dg-arr" marker-end="url(#arrow)"/>
+    </svg>
+  </div>
+
+  <div class="how-grid">
+    <div class="how">
+      <h3><span class="dot dot-gen"></span>Generative branch</h3>
+      <p>A vision-language judge (Qwen3-VL-8B, QLoRA fine-tuned) reads the image, the question and the answer, and writes the hallucinated phrases with their categories as JSON. It is decoded once greedily and eight times by sampling. A span decoder maps each output back to character offsets, giving nine sets of labelled spans.</p>
+    </div>
+    <div class="how">
+      <h3><span class="dot dot-unc"></span>Uncertainty branch</h3>
+      <p>Two frozen VLMs of different families (Qwen3-VL-8B and Gemma-3-12B) each read the answer as if it were their own. At every token we take the predictive entropy, the negative log-likelihood, how much each attention head looks back at the image, and the hidden state. A BiGRU with five binary CRFs, one per category, turns these into spans. That gives two more voters.</p>
+    </div>
+    <div class="how">
+      <h3><span class="dot dot-fus"></span>Fusion</h3>
+      <p>Each category is voted on separately at the character level. A character keeps a label when at least 3 of the 11 voters agree, so the same words can carry two labels, as they often do in the human annotation. Each kept character gets its own probability, the mean of the voters' confidences. That probability is what you see on hover.</p>
+    </div>
+  </div>
+
+  <h3 class="sub">The five categories</h3>
+  <dl class="cats" id="cat-defs"></dl>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>Data and images: <a href="https://shroom.pythonanywhere.com/" target="_blank" rel="noopener">SHROOM-Visions shared task</a> (validation split). The images are downsized copies of the <a href="https://a3s.fi/mickusti-2007780-pub/shroom-visions-images.tar.gz" rel="noopener">organizers' release</a>, shown for research demonstration only. Rights stay with their original owners. If you own an image and want it removed, please <a href="https://github.com/jameVee/Multilingual-Hallucination-Detection-in-Vision-Language-Models/issues" target="_blank" rel="noopener">open an issue</a>.</p>
+  <p>Paper: <a href="https://aclanthology.org/2026.uncertainlp-main.53/" target="_blank" rel="noopener">ACL Anthology, UncertaiNLP 2026</a> · Code: <a href="https://github.com/jameVee/Multilingual-Hallucination-Detection-in-Vision-Language-Models" target="_blank" rel="noopener">GitHub</a></p>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
